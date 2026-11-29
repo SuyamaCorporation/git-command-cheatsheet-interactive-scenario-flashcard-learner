@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Git Command Scenario Flashcard Learner</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #0f172a; }
+  .card-container { perspective: 1000px; }
+  .card-inner { transition: transform 0.6s cubic-bezier(.4,0,.2,1); transform-style: preserve-3d; position: relative; }
+  .card-inner.flipped { transform: rotateY(180deg); }
+  .card-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .card-back { transform: rotateY(180deg); }
+  .code-block { font-family: 'Courier New', monospace; background: #1e293b; border-radius: 6px; padding: 10px 14px; white-space: pre-wrap; font-size: 13px; line-height: 1.6; }
+  .cat-btn { transition: all 0.15s; }
+  .cat-btn.active { ring: 2px; }
+</style>
+</head>
+<body class="min-h-screen text-white py-6 px-4">
+  <div class="max-w-2xl mx-auto">
+    <h1 class="text-2xl font-bold text-center mb-1">Git Command Flashcards</h1>
+    <p class="text-center text-gray-400 text-sm mb-5">80 scenario-based cards · Click card to flip</p>
+
+    <!-- Stats bar -->
+    <div class="grid grid-cols-4 gap-2 mb-5">
+      <div class="bg-gray-800 rounded-xl p-2 text-center">
+        <div class="text-xs text-gray-400">Total</div>
+        <div id="stat-total" class="text-lg font-bold text-white">0</div>
+      </div>
+      <div class="bg-gray-800 rounded-xl p-2 text-center">
+        <div class="text-xs text-gray-400">Easy</div>
+        <div id="stat-easy" class="text-lg font-bold text-green-400">0</div>
+      </div>
+      <div class="bg-gray-800 rounded-xl p-2 text-center">
+        <div class="text-xs text-gray-400">Hard</div>
+        <div id="stat-hard" class="text-lg font-bold text-red-400">0</div>
+      </div>
+      <div class="bg-gray-800 rounded-xl p-2 text-center">
+        <div class="text-xs text-gray-400">Streak</div>
+        <div id="stat-streak" class="text-lg font-bold text-yellow-300">0</div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="flex flex-wrap gap-2 mb-4 items-center">
+      <span class="text-xs text-gray-400">Category:</span>
+      <button class="cat-btn px-2 py-1 rounded text-xs bg-indigo-700 active" data-cat="all" aria-label="All categories">All</button>
+      <button class="cat-btn px-2 py-1 rounded text-xs bg-gray-700 hover:bg-gray-600" data-cat="Branching" aria-label="Branching">Branching</button>
+      <button class="cat-btn px-2 py-1 rounded text-xs bg-gray-700 hover:bg-gray-600" data-cat="Merging/Rebasing" aria-label="Merging/Rebasing">Merge/Rebase</button>
+      <button class="cat-btn px-2 py-1 rounded text-xs bg-gray-700 hover:bg-gray-600" data-cat="Stashing" aria-label="Stashing">Stashing</button>
+      <button class="cat-btn px-2 py-1 rounded text-xs bg-gray-700 hover:bg-gray-600" data-cat="History" aria-label="History">History</button>
+      <button class="cat-btn px-2 py-1 rounded text-xs bg-gray-700 hover:bg-gray-600" data-cat="Remote" aria-label="Remote">Remote</button>
+      <button class="cat-btn px-2 py-1 rounded text-xs bg-gray-700 hover:bg-gray-600" data-cat="Undoing" aria-label="Undoing">Undoing</button>
+    </div>
+
+    <div class="flex gap-2 mb-4">
+      <input id="search-input" type="text" placeholder="Search cards..." class="flex-1 bg-gray-800 border border-gray-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-400" aria-label="Search flashcards">
+      <button id="shuffle-btn" class="px-3 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm transition" aria-label="Shuffle cards">Shuffle</button>
+    </div>
+
+    <!-- Progress -->
+    <div class="flex justify-between text-xs text-gray-400 mb-1">
+      <span>Card <span id="cur-idx">1</span> of <span id="total-filtered">80</span></span>
+      <span id="cur-cat-label" class="text-indigo-300"></span>
+    </div>
+    <div class="w-full bg-gray-700 rounded-full h-1.5 mb-4">
+      <div id="progress-bar" class="bg-indigo-500 h-1.5 rounded-full transition-all" style="width:0%"></div>
+    </div>
+
+    <!-- Card -->
+    <div class="card-container mb-5">
+      <div id="card-inner" class="card-inner cursor-pointer" style="height:200px;" role="button" aria-label="Flashcard - click to flip" tabindex="0">
+        <div class="card-face absolute inset-0 bg-gray-800 border border-gray-600 rounded-2xl p-6 flex flex-col justify-center">
+          <div class="text-xs text-indigo-400 font-semibold mb-3 uppercase tracking-wider" id="card-cat-label"></div>
+          <div id="card-front-text" class="text-base text-gray-100 font-medium"></div>
+          <div class="text-xs text-gray-500 mt-4 text-center">Click to reveal command</div>
+        </div>
+        <div class="card-face card-back absolute inset-0 bg-gray-900 border border-indigo-700 rounded-2xl p-6 flex flex-col justify-center">
+          <div class="text-xs text-indigo-400 font-semibold mb-2 uppercase tracking-wider">Command</div>
+          <div id="card-back-code" class="code-block text-green-300"></div>
+          <div id="card-back-note" class="text-xs text-gray-400 mt-2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rating buttons -->
+    <div id="rating-btns" class="hidden flex gap-3 justify-center mb-5">
+      <button id="rate-easy" class="flex-1 py-2 bg-green-700 hover:bg-green-600 rounded-xl font-semibold text-sm transition" aria-label="Mark as easy">Easy ✓</button>
+      <button id="rate-hard" class="flex-1 py-2 bg-red-700 hover:bg-red-600 rounded-xl font-semibold text-sm transition" aria-label="Mark as hard">Hard ✗</button>
+    </div>
+
+    <!-- Navigation -->
+    <div class="flex gap-3 justify-center">
+      <button id="prev-btn" class="px-5 py-2 bg-gray-700 hover:bg-gray-600 rounded-xl font-semibold text-sm transition" aria-label="Previous card">← Prev</button>
+      <button id="next-btn" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-semibold text-sm transition" aria-label="Next card">Next →</button>
+    </div>
+
+    <!-- Per-category progress -->
+    <div class="mt-6 bg-gray-800 rounded-xl p-4">
+      <div class="font-semibold text-sm mb-3 text-gray-200">Progress by Category</div>
+      <div id="cat-progress" class="space-y-2"></div>
+    </div>
+  </div>
+
+<script>
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const CARDS = [
+  // Branching (15)
+  {cat:'Branching',q:'Create a new branch called "feature/login" and switch to it.',a:'git checkout -b feature/login\n# or\ngit switch -c feature/login'},
+  {cat:'Branching',q:'List all branches (local and remote).',a:'git branch -a'},
+  {cat:'Branching',q:'Delete a local branch "old-feature" safely.',a:'git branch -d old-feature'},
+  {cat:'Branching',q:'Force delete a local branch even if unmerged.',a:'git branch -D old-feature'},
+  {cat:'Branching',q:'Rename the current branch to "main".',a:'git branch -m main'},
+  {cat:'Branching',q:'Switch to an existing branch "develop".',a:'git switch develop\n# or\ngit checkout develop'},
+  {cat:'Branching',q:'Create a branch from a specific commit hash.',a:'git branch new-branch <commit-hash>'},
+  {cat:'Branching',q:'Show the current branch name only.',a:'git branch --show-current\n# or\ngit rev-parse --abbrev-ref HEAD'},
+  {cat:'Branching',q:'List branches sorted by most recently committed.',a:'git branch --sort=-committerdate'},
+  {cat:'Branching',q:'Create and switch to a branch tracking a remote branch.',a:'git checkout -b feature origin/feature\n# or\ngit switch -c feature --track origin/feature'},
+  {cat:'Branching',q:'Show which branches have been merged into main.',a:'git branch --merged main'},
+  {cat:'Branching',q:'Show which branches have NOT been merged into main.',a:'git branch --no-merged main'},
+  {cat:'Branching',q:'Delete a remote branch "old-feature".',a:'git push origin --delete old-feature'},
+  {cat:'Branching',q:'Create an orphan branch with no history.',a:'git checkout --orphan new-orphan'},
+  {cat:'Branching',q:'Show branch with its last commit message.',a:'git branch -v'},
+  // Merging/Rebasing (15)
+  {cat:'Merging/Rebasing',q:'Merge branch "feature" into current branch.',a:'git merge feature'},
+  {cat:'Merging/Rebasing',q:'Merge without fast-forward (always create merge commit).',a:'git merge --no-ff feature'},
+  {cat:'Merging/Rebasing',q:'Abort a merge in progress.',a:'git merge --abort'},
+  {cat:'Merging/Rebasing',q:'Rebase current branch onto main.',a:'git rebase main'},
+  {cat:'Merging/Rebasing',q:'Abort a rebase in progress.',a:'git rebase --abort'},
+  {cat:'Merging/Rebasing',q:'Continue after resolving rebase conflicts.',a:'git add <resolved-files>\ngit rebase --continue'},
+  {cat:'Merging/Rebasing',q:'Squash the last 3 commits into one interactively.',a:'git rebase -i HEAD~3'},
+  {cat:'Merging/Rebasing',q:'Cherry-pick a specific commit onto current branch.',a:'git cherry-pick <commit-hash>'},
+  {cat:'Merging/Rebasing',q:'Cherry-pick without committing (stage only).',a:'git cherry-pick -n <commit-hash>'},
+  {cat:'Merging/Rebasing',q:'Merge with squash (stage changes without commit).',a:'git merge --squash feature'},
+  {cat:'Merging/Rebasing',q:'Find the common ancestor of two branches.',a:'git merge-base branch1 branch2'},
+  {cat:'Merging/Rebasing',q:'Rebase interactively to edit commit messages.',a:'git rebase -i HEAD~n\n# Change "pick" to "reword"'},
+  {cat:'Merging/Rebasing',q:'Fast-forward merge only (fail if not possible).',a:'git merge --ff-only feature'},
+  {cat:'Merging/Rebasing',q:'Show commits in branch1 not in branch2.',a:'git log branch2..branch1'},
+  {cat:'Merging/Rebasing',q:'Rebase onto a different base, excluding old base commits.',a:'git rebase --onto new-base old-base feature'},
+  // Stashing (10)
+  {cat:'Stashing',q:'Save current changes to stash (tracked files).',a:'git stash\n# or\ngit stash push'},
+  {cat:'Stashing',q:'Save stash including untracked files.',a:'git stash push -u\n# or\ngit stash push --include-untracked'},
+  {cat:'Stashing',q:'List all stashes.',a:'git stash list'},
+  {cat:'Stashing',q:'Apply the most recent stash and remove it.',a:'git stash pop'},
+  {cat:'Stashing',q:'Apply a specific stash without removing it.',a:'git stash apply stash@{2}'},
+  {cat:'Stashing',q:'Save stash with a descriptive message.',a:'git stash push -m "WIP: login form styles"'},
+  {cat:'Stashing',q:'Show the diff of the most recent stash.',a:'git stash show -p'},
+  {cat:'Stashing',q:'Drop (delete) a specific stash.',a:'git stash drop stash@{1}'},
+  {cat:'Stashing',q:'Clear all stashes.',a:'git stash clear'},
+  {cat:'Stashing',q:'Create a new branch from a stash.',a:'git stash branch new-branch stash@{0}'},
+  // History (15)
+  {cat:'History',q:'Show one-line log with graph.',a:'git log --oneline --graph --all'},
+  {cat:'History',q:'Show commits by a specific author.',a:'git log --author="Name"'},
+  {cat:'History',q:'Show commits affecting a specific file.',a:'git log -- path/to/file'},
+  {cat:'History',q:'Search commit messages by keyword.',a:'git log --grep="keyword"'},
+  {cat:'History',q:'Show who last modified each line of a file.',a:'git blame filename'},
+  {cat:'History',q:'Find the commit that introduced a bug using binary search.',a:'git bisect start\ngit bisect bad # current\ngit bisect good <known-good>'},
+  {cat:'History',q:'Show the full diff of a specific commit.',a:'git show <commit-hash>'},
+  {cat:'History',q:'Show commits between two dates.',a:'git log --after="2024-01-01" --before="2024-12-31"'},
+  {cat:'History',q:'Show the reflog (all HEAD movements).',a:'git reflog'},
+  {cat:'History',q:'Compare two branches\' commits.',a:'git log main..feature'},
+  {cat:'History',q:'Show files changed in a commit.',a:'git show --stat <commit-hash>'},
+  {cat:'History',q:'Show diff between two commits.',a:'git diff commit1..commit2'},
+  {cat:'History',q:'Find commits that added/removed a string.',a:'git log -S "search string"'},
+  {cat:'History',q:'Show condensed log with dates.',a:'git log --pretty=format:"%h %ad %s" --date=short'},
+  {cat:'History',q:'Show N most recent commits.',a:'git log -n 10\n# or\ngit log -10'},
+  // Remote (15)
+  {cat:'Remote',q:'Clone a repository.',a:'git clone https://github.com/user/repo.git'},
+  {cat:'Remote',q:'Add a remote named "origin".',a:'git remote add origin https://github.com/user/repo.git'},
+  {cat:'Remote',q:'List all remotes with URLs.',a:'git remote -v'},
+  {cat:'Remote',q:'Fetch changes from remote without merging.',a:'git fetch origin'},
+  {cat:'Remote',q:'Pull (fetch + merge) from remote.',a:'git pull origin main'},
+  {cat:'Remote',q:'Push local branch to remote.',a:'git push origin feature'},
+  {cat:'Remote',q:'Set upstream and push in one command.',a:'git push -u origin feature'},
+  {cat:'Remote',q:'Pull with rebase instead of merge.',a:'git pull --rebase origin main'},
+  {cat:'Remote',q:'Rename remote "origin" to "upstream".',a:'git remote rename origin upstream'},
+  {cat:'Remote',q:'Remove a remote.',a:'git remote remove origin'},
+  {cat:'Remote',q:'Update remote URL.',a:'git remote set-url origin https://new-url.git'},
+  {cat:'Remote',q:'Fetch all remotes and prune deleted remote branches.',a:'git fetch --all --prune'},
+  {cat:'Remote',q:'Clone only a specific branch.',a:'git clone --branch dev --single-branch <url>'},
+  {cat:'Remote',q:'Force push (overwrite remote history).',a:'git push --force-with-lease origin feature'},
+  {cat:'Remote',q:'Show remote tracking info.',a:'git remote show origin'},
+  // Undoing (10)
+  {cat:'Undoing',q:'Unstage a file (keep changes in working tree).',a:'git restore --staged filename\n# old:\ngit reset HEAD filename'},
+  {cat:'Undoing',q:'Discard working tree changes in a file.',a:'git restore filename\n# old:\ngit checkout -- filename'},
+  {cat:'Undoing',q:'Undo the last commit, keeping changes staged.',a:'git reset --soft HEAD~1'},
+  {cat:'Undoing',q:'Undo the last commit, keeping changes unstaged.',a:'git reset HEAD~1\n# or\ngit reset --mixed HEAD~1'},
+  {cat:'Undoing',q:'Undo the last commit and discard all changes.',a:'git reset --hard HEAD~1'},
+  {cat:'Undoing',q:'Create a new commit that reverts a previous commit.',a:'git revert <commit-hash>'},
+  {cat:'Undoing',q:'Amend the last commit message.',a:'git commit --amend -m "new message"'},
+  {cat:'Undoing',q:'Add a forgotten file to the last commit.',a:'git add forgotten-file\ngit commit --amend --no-edit'},
+  {cat:'Undoing',q:'Recover a deleted branch using reflog.',a:'git reflog\ngit checkout -b recovered <hash-from-reflog>'},
+  {cat:'Undoing',q:'Remove untracked files and directories.',a:'git clean -fd'},
+];
+
+let filtered = CARDS.slice(), currentIdx = 0, flipped = false;
+let ratings = {}, streak = 0;
+let activeCategory = 'all', searchQuery = '';
+
+function loadRatings() {
+  try { ratings = JSON.parse(localStorage.getItem('git_cards_ratings') || '{}'); } catch {}
+}
+function saveRatings() { localStorage.setItem('git_cards_ratings', JSON.stringify(ratings)); }
+
+function getCardKey(card) { return card.cat + '|' + card.q.slice(0, 30); }
+
+function applyFilters() {
+  filtered = CARDS.filter(c => {
+    const catOk = activeCategory === 'all' || c.cat === activeCategory;
+    const searchOk = !searchQuery || c.q.toLowerCase().includes(searchQuery) || c.a.toLowerCase().includes(searchQuery);
+    return catOk && searchOk;
+  });
+  currentIdx = 0;
+  renderCard();
+  updateStats();
+  renderCatProgress();
+}
+
+function shuffleCards() {
+  for (let i = filtered.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
+  }
+  currentIdx = 0;
+  renderCard();
+}
+
+function renderCard() {
+  if (filtered.length === 0) {
+    document.getElementById('card-front-text').textContent = 'No cards match your filter.';
+    document.getElementById('card-back-code').textContent = '';
+    return;
+  }
+  const card = filtered[currentIdx];
+  flipped = false;
+  document.getElementById('card-inner').classList.remove('flipped');
+  document.getElementById('card-cat-label').textContent = card.cat;
+  document.getElementById('card-front-text').textContent = card.q;
+  document.getElementById('card-back-code').textContent = card.a;
+  const note = ratings[getCardKey(card)];
+  document.getElementById('card-back-note').textContent = note ? `Marked: ${note}` : '';
+  document.getElementById('rating-btns').classList.add('hidden');
+  document.getElementById('cur-idx').textContent = currentIdx + 1;
+  document.getElementById('total-filtered').textContent = filtered.length;
+  document.getElementById('cur-cat-label').textContent = card.cat;
+  document.getElementById('progress-bar').style.width = `${((currentIdx + 1) / filtered.length) * 100}%`;
+}
+
+function flipCard() {
+  flipped = !flipped;
+  document.getElementById('card-inner').classList.toggle('flipped', flipped);
+  if (flipped) document.getElementById('rating-btns').classList.remove('hidden');
+}
+
+function rateCard(rating) {
+  const card = filtered[currentIdx];
+  ratings[getCardKey(card)] = rating;
+  if (rating === 'Easy') streak++;
+  else streak = 0;
+  saveRatings();
+  updateStats();
+  renderCatProgress();
+  document.getElementById('card-back-note').textContent = `Marked: ${rating}`;
+  document.getElementById('stat-streak').textContent = streak;
+}
+
+function updateStats() {
+  document.getElementById('stat-total').textContent = filtered.length;
+  const keys = filtered.map(getCardKey);
+  const easy = keys.filter(k => ratings[k] === 'Easy').length;
+  const hard = keys.filter(k => ratings[k] === 'Hard').length;
+  document.getElementById('stat-easy').textContent = easy;
+  document.getElementById('stat-hard').textContent = hard;
+  document.getElementById('stat-streak').textContent = streak;
+}
+
+function renderCatProgress() {
+  const cats = ['Branching','Merging/Rebasing','Stashing','History','Remote','Undoing'];
+  const container = document.getElementById('cat-progress');
+  container.innerHTML = '';
+  cats.forEach(cat => {
+    const cards = CARDS.filter(c => c.cat === cat);
+    const learned = cards.filter(c => ratings[getCardKey(c)] === 'Easy').length;
+    const pct = Math.round((learned / cards.length) * 100);
+    const div = document.createElement('div');
+    div.innerHTML = `<div class="flex justify-between text-xs mb-1">
+      <span class="text-gray-300">${escapeHtml(cat)}</span>
+      <span class="text-gray-400">${learned}/${cards.length}</span>
+    </div>
+    <div class="bg-gray-700 rounded-full h-1.5">
+      <div class="bg-green-500 h-1.5 rounded-full" style="width:${pct}%"></div>
+    </div>`;
+    container.appendChild(div);
+  });
+}
+
+document.getElementById('card-inner').addEventListener('click', flipCard);
+document.getElementById('card-inner').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipCard(); } });
+document.getElementById('next-btn').addEventListener('click', () => { currentIdx = (currentIdx + 1) % filtered.length; renderCard(); });
+document.getElementById('prev-btn').addEventListener('click', () => { currentIdx = (currentIdx - 1 + filtered.length) % filtered.length; renderCard(); });
+document.getElementById('shuffle-btn').addEventListener('click', shuffleCards);
+document.getElementById('rate-easy').addEventListener('click', () => rateCard('Easy'));
+document.getElementById('rate-hard').addEventListener('click', () => rateCard('Hard'));
+document.getElementById('search-input').addEventListener('input', e => {
+  searchQuery = e.target.value.trim().toLowerCase();
+  applyFilters();
+});
+
+document.querySelectorAll('.cat-btn').forEach(btn => {
+  btn.addEventListener('click', e => {
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.replace('bg-indigo-700','bg-gray-700'));
+    e.target.classList.replace('bg-gray-700','bg-indigo-700');
+    activeCategory = e.target.dataset.cat;
+    applyFilters();
+  });
+});
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') { currentIdx = (currentIdx + 1) % filtered.length; renderCard(); }
+  if (e.key === 'ArrowLeft') { currentIdx = (currentIdx - 1 + filtered.length) % filtered.length; renderCard(); }
+  if (e.key === ' ') { e.preventDefault(); flipCard(); }
+  if (e.key === 'e' || e.key === 'E') { if (flipped) rateCard('Easy'); }
+  if (e.key === 'h' || e.key === 'H') { if (flipped) rateCard('Hard'); }
+});
+
+loadRatings();
+applyFilters();
+</script>
+</body>
+</html>
